@@ -1,0 +1,28 @@
+﻿services:
+  postgres:
+    image: postgres:15
+    container_name: tododb
+    restart: always
+    environment:
+      POSTGRES_USER: todo_user
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: tododb
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: .
+    image: todolistapi:latest
+    container_name: todoapi
+    depends_on:
+      - postgres
+    restart: on-failure
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Username=todo_user;Password=secret;Database=tododb"
+    ports:
+      - "5000:80"
+
+volumes:
+  pgdata:
