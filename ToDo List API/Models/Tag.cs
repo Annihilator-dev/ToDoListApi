@@ -1,6 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 
-namespace ToDo_List_API.Models;
+namespace TodoListApi.Models;
 
 public class Tag
 {

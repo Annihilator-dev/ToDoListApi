@@ -1,24 +1,21 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using ToDo_List_API.Models;
+using TodoListApi.Models;
 
-namespace ToDo_List_API.Data
+namespace TodoListApi.Data;
+
+public class AppDbContext : DbContext
 {
-    public class AppDbContext : DbContext
+    public AppDbContext(DbContextOptions<AppDbContext> opts) : base(opts) { }
+
+    public DbSet<TodoItem> TodoItems => Set<TodoItem>();
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    protected override void OnModelCreating(ModelBuilder mb)
     {
-        public AppDbContext(DbContextOptions<AppDbContext> options)
-            : base(options) { }
-
-        public DbSet<TodoItem> TodoItems  { get; set; } = null!;
-        public DbSet<Category> Categories { get; set; } = null!;
-        public DbSet<Tag> Tags           { get; set; } = null!;
-
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-            
-            modelBuilder.Entity<TodoItem>()
-                .HasMany(t => t.Tags)
-                .WithMany(t => t.TodoItems);
-        }
+        base.OnModelCreating(mb);
+        mb.Entity<TodoItem>()
+            .HasMany(t => t.Tags)
+            .WithMany(t => t.TodoItems);
     }
 }

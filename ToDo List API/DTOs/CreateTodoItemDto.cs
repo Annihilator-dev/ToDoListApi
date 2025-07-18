@@ -1,4 +1,4 @@
-﻿namespace ToDo_List_API.DTOs;
+﻿namespace TodoListApi.DTOs;
 
 public class CreateTodoItemDto
 {
@@ -6,6 +6,5 @@ public class CreateTodoItemDto
     public string? Description { get; set; }
     public DateTime? DueDate { get; set; }
     public int CategoryId { get; set; }
-    
     public List<string> Tags { get; set; } = new();
 }

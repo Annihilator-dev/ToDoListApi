@@ -1,94 +1,81 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using ToDo_List_API.Data;
-using ToDo_List_API.DTOs;
-using ToDo_List_API.Models;
+using TodoListApi.Data;
+using TodoListApi.DTOs;
+using TodoListApi.Models;
 
-namespace ToDo_List_API.Services
+namespace TodoListApi.Services;
+
+public class TodoService
 {
-    public class TodoService
+    private readonly AppDbContext _db;
+    public TodoService(AppDbContext db) => _db = db;
+
+    public async Task<TodoItem> CreateWithTagsAsync(CreateTodoItemDto dto)
     {
-        private readonly AppDbContext _context;
-        public TodoService(AppDbContext context) => _context = context;
+        // найти существующие метки
+        var tags = await _db.Tags
+            .Where(t => dto.Tags.Contains(t.Name))
+            .ToListAsync();
 
-        // метод создания задачи вместе с тегами
-        public async Task<TodoItem> CreateWithTagsAsync(CreateTodoItemDto dto)
+        // добавить новых
+        var newOnes = dto.Tags
+            .Except(tags.Select(t => t.Name))
+            .Select(n => new Tag { Name = n });
+        tags.AddRange(newOnes);
+
+        var item = new TodoItem
         {
-            // найти существующие теги
-            var tags = await _context.Tags
-                .Where(t => dto.Tags.Contains(t.Name))
-                .ToListAsync();
+            Title       = dto.Title,
+            Description = dto.Description,
+            DueDate     = dto.DueDate,
+            CategoryId  = dto.CategoryId,
+            Tags        = tags
+        };
 
-            // создать новые для оставшихся имён
-            var newTags = dto.Tags
-                .Except(tags.Select(t => t.Name))
-                .Select(name => new Tag { Name = name })
-                .ToList();
+        _db.TodoItems.Add(item);
+        await _db.SaveChangesAsync();
+        return item;
+    }
 
-            tags.AddRange(newTags);
+    public async Task<List<TodoItem>> GetFilteredAsync(bool? completed, int? catId, string? sort)
+    {
+        var q = _db.TodoItems.Include(t => t.Tags).Include(t => t.Category).AsQueryable();
+        if (completed.HasValue) q = q.Where(t => t.IsCompleted == completed.Value);
+        if (catId     .HasValue) q = q.Where(t => t.CategoryId == catId.Value);
 
-            var item = new TodoItem
-            {
-                Title       = dto.Title,
-                Description = dto.Description,
-                DueDate     = dto.DueDate,
-                CategoryId  = dto.CategoryId,
-                Tags        = tags
-            };
-
-            _context.TodoItems.Add(item);
-            await _context.SaveChangesAsync();
-            return item;
-        }
-
-        // остальные методы остаются без изменений
-        public async Task<List<TodoItem>> GetFilteredAsync(bool? completed, int? categoryId, string? sort)
+        q = sort?.ToLower() switch
         {
-            var query = _context.TodoItems
-                .Include(t => t.Category)
-                .Include(t => t.Tags)
-                .AsQueryable();
+            "duedate_asc"  => q.OrderBy(t => t.DueDate),
+            "duedate_desc" => q.OrderByDescending(t => t.DueDate),
+            _              => q.OrderBy(t => t.Id)
+        };
 
-            if (completed.HasValue)
-                query = query.Where(x => x.IsCompleted == completed.Value);
-            if (categoryId.HasValue)
-                query = query.Where(x => x.CategoryId == categoryId.Value);
+        return await q.ToListAsync();
+    }
 
-            query = sort?.ToLower() switch
-            {
-                "duedate_asc"  => query.OrderBy(x => x.DueDate),
-                "duedate_desc" => query.OrderByDescending(x => x.DueDate),
-                _              => query.OrderBy(x => x.Id)
-            };
+    public Task<TodoItem?> GetByIdAsync(int id) =>
+        _db.TodoItems.Include(t => t.Tags).Include(t => t.Category)
+           .FirstOrDefaultAsync(t => t.Id == id);
 
-            return await query.ToListAsync();
-        }
+    public async Task<bool> UpdateAsync(int id, string title, string? desc, DateTime? due, bool comp, int catId)
+    {
+        var item = await _db.TodoItems.FindAsync(id);
+        if (item == null) return false;
+        item.Title       = title;
+        item.Description = desc;
+        item.DueDate     = due;
+        item.IsCompleted = comp;
+        item.CategoryId  = catId;
+        await _db.SaveChangesAsync();
+        return true;
+    }
 
-        public async Task<TodoItem?> GetByIdAsync(int id)
-            => await _context.TodoItems
-                .Include(t => t.Category)
-                .Include(t => t.Tags)
-                .FirstOrDefaultAsync(x => x.Id == id);
-
-        public async Task<bool> UpdateAsync(int id, string title, string? description, DateTime? dueDate, bool isCompleted, int categoryId)
-        {
-            var item = await _context.TodoItems.FindAsync(id);
-            if (item == null) return false;
-            item.Title       = title;
-            item.Description = description;
-            item.DueDate     = dueDate;
-            item.IsCompleted = isCompleted;
-            item.CategoryId  = categoryId;
-            await _context.SaveChangesAsync();
-            return true;
-        }
-
-        public async Task<bool> DeleteAsync(int id)
-        {
-            var item = await _context.TodoItems.FindAsync(id);
-            if (item == null) return false;
-            _context.TodoItems.Remove(item);
-            await _context.SaveChangesAsync();
-            return true;
-        }
+    public async Task<bool> DeleteAsync(int id)
+    {
+        var item = await _db.TodoItems.FindAsync(id);
+        if (item == null) return false;
+        _db.TodoItems.Remove(item);
+        await _db.SaveChangesAsync();
+        return true;
     }
 }

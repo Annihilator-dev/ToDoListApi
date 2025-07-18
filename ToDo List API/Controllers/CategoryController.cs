@@ -3,26 +3,50 @@ using Microsoft.EntityFrameworkCore;
 using TodoListApi.Data;
 using TodoListApi.Models;
 
-namespace TodoListApi.Controllers
+namespace TodoListApi.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class CategoryController : ControllerBase
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class CategoryController : ControllerBase
+    private readonly AppDbContext _db;
+    public CategoryController(AppDbContext db) => _db = db;
+
+    [HttpGet]
+    public async Task<ActionResult<List<Category>>> GetAll() =>
+        Ok(await _db.Categories.ToListAsync());
+
+    [HttpGet("{id}")]
+    public async Task<ActionResult<Category>> GetById(int id)
     {
-        private readonly AppDbContext _context;
-        public CategoryController(AppDbContext context) => _context = context;
+        var cat = await _db.Categories.FindAsync(id);
+        return cat is not null ? Ok(cat) : NotFound();
+    }
 
-        [HttpGet]
-        public async Task<ActionResult<List<Category>>> GetAll()
-            => Ok(await _context.Categories.ToListAsync());
+    [HttpPost]
+    public async Task<ActionResult<Category>> Create([FromBody] Category m)
+    {
+        _db.Categories.Add(m);
+        await _db.SaveChangesAsync();
+        return CreatedAtAction(nameof(GetById), new { id = m.Id }, m);
+    }
 
-        [HttpPost]
-        public async Task<ActionResult<Category>> Create([FromBody] string name)
-        {
-            var cat = new Category { Name = name };
-            _context.Categories.Add(cat);
-            await _context.SaveChangesAsync();
-            return CreatedAtAction(nameof(GetAll), new { id = cat.Id }, cat);
-        }
+    [HttpPut("{id}")]
+    public async Task<IActionResult> Update(int id, [FromBody] Category m)
+    {
+        if (id != m.Id) return BadRequest();
+        _db.Entry(m).State = EntityState.Modified;
+        await _db.SaveChangesAsync();
+        return NoContent();
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var cat = await _db.Categories.FindAsync(id);
+        if (cat == null) return NotFound();
+        _db.Categories.Remove(cat);
+        await _db.SaveChangesAsync();
+        return NoContent();
     }
 }
