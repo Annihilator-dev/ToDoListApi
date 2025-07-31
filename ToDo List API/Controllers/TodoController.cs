@@ -1,10 +1,9 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using TodoListApi.DTOs;
+using TodoListApi.Services;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using TodoListApi.DTOs;
-using TodoListApi.Models;
-using TodoListApi.Services;
 
 namespace TodoListApi.Controllers
 {
@@ -15,7 +14,7 @@ namespace TodoListApi.Controllers
         private readonly TodoService _service;
         public TodoController(TodoService service) => _service = service;
 
-        /// <summary>GET /api/todo?completed=&amp;categoryId=&amp;sort=&amp;tag=</summary>
+        // один фильтр вместо четырёх параметров
         [HttpGet]
         public async Task<ActionResult<List<TodoItemDto>>> GetAll([FromQuery] TodoItemFilter filter)
         {
@@ -34,7 +33,6 @@ namespace TodoListApi.Controllers
             return Ok(dto);
         }
 
-        /// <summary>GET /api/todo/{id}</summary>
         [HttpGet("{id}")]
         public async Task<ActionResult<TodoItemDto>> GetById(int id)
         {
@@ -53,10 +51,12 @@ namespace TodoListApi.Controllers
             });
         }
 
-        /// <summary>POST /api/todo</summary>
         [HttpPost]
         public async Task<ActionResult<TodoItemDto>> Create([FromBody] CreateTodoItemDto dto)
         {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
             var item = await _service.CreateWithTagsAsync(dto);
             var result = new TodoItemDto
             {
@@ -71,15 +71,16 @@ namespace TodoListApi.Controllers
             return CreatedAtAction(nameof(GetById), new { id = result.Id }, result);
         }
 
-        /// <summary>PUT /api/todo/{id}</summary>
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(int id, [FromBody] UpdateTodoItemDto dto)
         {
+            if (!ModelState.IsValid)
+                return BadRequest(ModelState);
+
             var ok = await _service.UpdateWithTagsAsync(id, dto);
             return ok ? NoContent() : NotFound();
         }
 
-        /// <summary>DELETE /api/todo/{id}</summary>
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(int id)
         {
