@@ -8,7 +8,7 @@ using TodoListApi.Data;
 
 #nullable disable
 
-namespace ToDoListAPI.Migrations
+namespace TodoListApi.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     partial class AppDbContextModelSnapshot : ModelSnapshot
@@ -21,6 +21,21 @@ namespace ToDoListAPI.Migrations
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+            modelBuilder.Entity("TagTodoItem", b =>
+                {
+                    b.Property<int>("TagsId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TodoItemsId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("TagsId", "TodoItemsId");
+
+                    b.HasIndex("TodoItemsId");
+
+                    b.ToTable("TagTodoItem");
+                });
 
             modelBuilder.Entity("TodoListApi.Models.Category", b =>
                 {
@@ -37,6 +52,23 @@ namespace ToDoListAPI.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Categories");
+                });
+
+            modelBuilder.Entity("TodoListApi.Models.Tag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Tags");
                 });
 
             modelBuilder.Entity("TodoListApi.Models.TodoItem", b =>
@@ -68,6 +100,21 @@ namespace ToDoListAPI.Migrations
                     b.HasIndex("CategoryId");
 
                     b.ToTable("TodoItems");
+                });
+
+            modelBuilder.Entity("TagTodoItem", b =>
+                {
+                    b.HasOne("TodoListApi.Models.Tag", null)
+                        .WithMany()
+                        .HasForeignKey("TagsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("TodoListApi.Models.TodoItem", null)
+                        .WithMany()
+                        .HasForeignKey("TodoItemsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TodoListApi.Models.TodoItem", b =>

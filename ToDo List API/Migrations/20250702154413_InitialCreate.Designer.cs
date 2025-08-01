@@ -9,7 +9,7 @@ using TodoListApi.Data;
 
 #nullable disable
 
-namespace ToDoListAPI.Migrations
+namespace TodoListApi.Migrations
 {
     [DbContext(typeof(AppDbContext))]
     [Migration("20250702154413_InitialCreate")]

@@ -20,6 +20,7 @@
       - postgres
     restart: on-failure
     environment:
+      # Здесь через переменную окружения передаёте строку подключения
       ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Username=todo_user;Password=secret;Database=tododb"
     ports:
       - "5000:80"

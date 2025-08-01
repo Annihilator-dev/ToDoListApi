@@ -5,45 +5,43 @@ using TodoListApi.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-
+// EF Core + Postgres
+builder.Services.AddDbContext<AppDbContext>(opts =>
+    opts.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddScoped<TodoService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(c =>
+{
+    var xml = Path.Combine(AppContext.BaseDirectory, "TodoListApi.xml");
+    c.IncludeXmlComments(xml);
+});
 
 var app = builder.Build();
 
-using (var scope = app.Services.CreateScope())
+// Автоматический мигратор с retry
+using var scope = app.Services.CreateScope();
+var db     = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+var log    = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+const int maxTries = 10;
+var delay = TimeSpan.FromSeconds(5);
+for (var i = 1; i <= maxTries; i++)
 {
-    var db     = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-
-    const int    maxAttempts       = 10;
-    var          delayBetweenTries = TimeSpan.FromSeconds(5);
-
-    for (int attempt = 1; attempt <= maxAttempts; attempt++)
+    try
     {
-        try
-        {
-            db.Database.Migrate();
-            logger.LogInformation("Миграции успешно применены.");
-            break;
-        }
-        catch (Exception ex)
-        {
-            logger.LogWarning(ex,
-                "Не удалось применить миграции (попытка {Attempt}/{Max}). Жду {Delay}s перед следующей попыткой...",
-                attempt, maxAttempts, delayBetweenTries.TotalSeconds);
-            Thread.Sleep(delayBetweenTries);
-        }
+        db.Database.Migrate();
+        log.LogInformation("Миграции применены.");
+        break;
+    }
+    catch (Exception ex) when (i < maxTries)
+    {
+        log.LogWarning(ex, "Не удалось мигрировать ({Attempt}/{Max}), пытаюсь ещё через {Delay}s", i, maxTries, delay.TotalSeconds);
+        Thread.Sleep(delay);
     }
 }
 
 app.UseSwagger();
 app.UseSwaggerUI();
-
 app.MapControllers();
 app.Run();
