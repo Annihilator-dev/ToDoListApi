@@ -12,7 +12,7 @@ using TodoListApi.Data;
 namespace TodoListApi.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20250801141408_ChangeDueDateToOffset")]
+    [Migration("20250801162255_ChangeDueDateToOffset")]
     partial class ChangeDueDateToOffset
     {
         /// <inheritdoc />
@@ -88,8 +88,8 @@ namespace TodoListApi.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
-                    b.Property<DateTimeOffset?>("DueDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateTime?>("DueDate")
+                        .HasColumnType("timestamp without time zone");
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("boolean");
