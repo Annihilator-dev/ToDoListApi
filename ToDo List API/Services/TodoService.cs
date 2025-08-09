@@ -1,137 +1,69 @@
-﻿using Microsoft.EntityFrameworkCore;
-using TodoListApi.Data;
+﻿using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using TodoListApi.DTOs;
 using TodoListApi.Models;
+using TodoListApi.Repositories;
 
 namespace TodoListApi.Services
 {
     public class TodoService
     {
-        private readonly AppDbContext _context;
-        public TodoService(AppDbContext context) => _context = context;
+        private readonly ITodoRepository _repo;
 
-        /// <summary>
-        /// Создание задачи вместе с тегами (существующие — привязать, новые — создать).
-        /// </summary>
+        public TodoService(ITodoRepository repo) => _repo = repo;
+
+        public Task<List<TodoItem>> GetAllAsync() => _repo.GetAllAsync();
+
+        public Task<TodoItem?> GetByIdAsync(int id) => _repo.GetByIdAsync(id);
+
+        public Task<List<TodoItem>> GetFilteredAsync(TodoItemFilter filter)
+            => _repo.GetFilteredAsync(filter);
+
         public async Task<TodoItem> CreateWithTagsAsync(CreateTodoItemDto dto)
         {
-            var existing = await _context.Tags
-                .Where(t => dto.Tags.Contains(t.Name))
-                .ToListAsync();
-
-            var toCreate = dto.Tags
-                .Except(existing.Select(t => t.Name))
-                .Select(name => new Tag { Name = name })
-                .ToList();
-
-            existing.AddRange(toCreate);
+            var tags = await _repo.EnsureTagsExistAsync(dto.Tags);
 
             var item = new TodoItem
             {
-                Title = dto.Title,
+                Title       = dto.Title,
                 Description = dto.Description,
                 DueDate     = dto.DueDate,
                 CategoryId  = dto.CategoryId,
-                Tags = existing
+                IsCompleted = false,
+                Tags        = tags
             };
 
-            _context.TodoItems.Add(item);
-            await _context.SaveChangesAsync();
+            await _repo.AddAsync(item);
             return item;
         }
 
-        /// <summary>
-        /// Обновление задачи вместе с тегами.
-        /// </summary>
         public async Task<bool> UpdateWithTagsAsync(int id, UpdateTodoItemDto dto)
         {
-            var item = await _context.TodoItems
-                .Include(t => t.Tags)
-                .FirstOrDefaultAsync(t => t.Id == id);
-
+            var item = await _repo.GetByIdAsync(id);
             if (item == null) return false;
 
-            item.Title = dto.Title;
+            item.Title       = dto.Title;
             item.Description = dto.Description;
-            item.DueDate = dto.DueDate;
+            item.DueDate     = dto.DueDate;
             item.IsCompleted = dto.IsCompleted;
             item.CategoryId  = dto.CategoryId;
 
-            var existing = await _context.Tags
-                .Where(t => dto.Tags.Contains(t.Name))
-                .ToListAsync();
-
-            var toCreate = dto.Tags
-                .Except(existing.Select(t => t.Name))
-                .Select(name => new Tag { Name = name })
-                .ToList();
-
-            // Сброс и привязка новых тегов
+            var tags = await _repo.EnsureTagsExistAsync(dto.Tags);
             item.Tags.Clear();
-            item.Tags.AddRange(existing.Concat(toCreate));
+            foreach (var t in tags)
+                item.Tags.Add(t);
 
-            await _context.SaveChangesAsync();
+            await _repo.UpdateAsync(item);
             return true;
         }
 
-        /// <summary>
-        /// Получение списка задач по фильтру.
-        /// </summary>
-        public async Task<List<TodoItem>> GetFilteredAsync(TodoItemFilter filter)
-        {
-            var query = _context.TodoItems
-                .Include(t => t.Category)
-                .Include(t => t.Tags)
-                .AsQueryable();
-
-            if (filter.Completed.HasValue)
-                query = query.Where(x => x.IsCompleted == filter.Completed.Value);
-
-            if (filter.CategoryId.HasValue)
-                query = query.Where(x => x.CategoryId == filter.CategoryId.Value);
-
-            if (!string.IsNullOrWhiteSpace(filter.Tag))
-                query = query.Where(x => x.Tags.Any(t => t.Name == filter.Tag));
-
-            query = filter.Sort?.ToLower() switch
-            {
-                "duedate_asc"  => query.OrderBy(x => x.DueDate),
-                "duedate_desc" => query.OrderByDescending(x => x.DueDate),
-                _              => query.OrderBy(x => x.Id)
-            };
-
-            return await query.ToListAsync();
-        }
-
-        /// <summary>Получение по Id (с тегами и категорией).</summary>
-        public async Task<TodoItem?> GetByIdAsync(int id)
-            => await _context.TodoItems
-                .Include(t => t.Category)
-                .Include(t => t.Tags)
-                .FirstOrDefaultAsync(x => x.Id == id);
-
-        /// <summary>Простое обновление без тегов.</summary>
-        public async Task<bool> UpdateAsync(int id, string title, string? description, 
-                                           System.DateTime? dueDate, bool isCompleted, int categoryId)
-        {
-            var item = await _context.TodoItems.FindAsync(id);
-            if (item == null) return false;
-            item.Title = title;
-            item.Description = description;
-            item.DueDate = dueDate;
-            item.IsCompleted = isCompleted;
-            item.CategoryId  = categoryId;
-            await _context.SaveChangesAsync();
-            return true;
-        }
-
-        /// <summary>Удаление задачи.</summary>
         public async Task<bool> DeleteAsync(int id)
         {
-            var item = await _context.TodoItems.FindAsync(id);
-            if (item == null) return false;
-            _context.TodoItems.Remove(item);
-            await _context.SaveChangesAsync();
+            var existing = await _repo.GetByIdAsync(id);
+            if (existing == null) return false;
+
+            await _repo.DeleteAsync(existing);
             return true;
         }
     }
