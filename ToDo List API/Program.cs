@@ -6,6 +6,8 @@ using Microsoft.Extensions.Logging;
 using TodoListApi.Data;
 using TodoListApi.Services;
 using TodoListApi.Mappings;
+using TodoListApi.Repositories;
+
 AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,13 +16,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// 2) Ваш сервис
+// 2) Регистрируем репозиторий
+builder.Services.AddScoped<ITodoRepository, TodoRepository>();
+
+// 3) Ваш сервис
 builder.Services.AddScoped<TodoService>();
 
-// 3) AutoMapper
+// 4) AutoMapper
 builder.Services.AddAutoMapper(typeof(MappingProfile));
 
-// 4) Контроллеры и Swagger
+// 5) Контроллеры и Swagger
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
