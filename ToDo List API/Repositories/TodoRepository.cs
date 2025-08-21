@@ -33,6 +33,27 @@ namespace TodoListApi.Repositories
 
         public async Task<List<TodoItem>> GetFilteredAsync(TodoItemFilter filter)
         {
+            var query = BuildFilteredQuery(filter);
+            return await query.ToListAsync();
+        }
+
+        public async Task<int> GetFilteredCountAsync(TodoItemFilter filter)
+        {
+            var query = BuildFilteredQuery(filter);
+            return await query.CountAsync();
+        }
+
+        public async Task<List<TodoItem>> GetFilteredPagedAsync(TodoItemFilter filter)
+        {
+            var query = BuildFilteredQuery(filter);
+            return await query
+                .Skip((filter.Page - 1) * filter.PageSize)
+                .Take(filter.PageSize)
+                .ToListAsync();
+        }
+
+        private IQueryable<TodoItem> BuildFilteredQuery(TodoItemFilter filter)
+        {
             var query = _context.TodoItems
                 .Include(t => t.Category)
                 .Include(t => t.Tags)
@@ -54,7 +75,7 @@ namespace TodoListApi.Repositories
                 _              => query.OrderBy(x => x.Id)
             };
 
-            return await query.ToListAsync();
+            return query;
         }
 
         public async Task<List<Tag>> EnsureTagsExistAsync(IEnumerable<string> names)

@@ -14,6 +14,16 @@ namespace TodoListApi.Repositories
         Task<List<TodoItem>> GetAllAsync();
         Task<TodoItem?> GetByIdAsync(int id);
         Task<List<TodoItem>> GetFilteredAsync(TodoItemFilter filter);
+        
+        /// <summary>
+        /// Получает общее количество отфильтрованных задач
+        /// </summary>
+        Task<int> GetFilteredCountAsync(TodoItemFilter filter);
+        
+        /// <summary>
+        /// Получает отфильтрованные задачи с пагинацией
+        /// </summary>
+        Task<List<TodoItem>> GetFilteredPagedAsync(TodoItemFilter filter);
 
         /// <summary>
         /// Гарантирует наличие тегов с указанными именами в БД:
