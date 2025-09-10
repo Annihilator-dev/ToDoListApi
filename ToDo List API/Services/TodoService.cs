@@ -49,6 +49,27 @@ namespace TodoListApi.Services
             return items;
         }
 
+        public async Task<PagedResult<TodoItem>> GetFilteredPagedAsync(TodoItemFilter filter)
+        {
+            _logger.LogDebug("GetFilteredPagedAsync: {@Filter}", filter);
+            
+            var totalCount = await _repo.GetFilteredCountAsync(filter);
+            var items = await _repo.GetFilteredPagedAsync(filter);
+            
+            var result = new PagedResult<TodoItem>
+            {
+                Items = items,
+                TotalCount = totalCount,
+                Page = filter.Page,
+                PageSize = filter.PageSize
+            };
+            
+            _logger.LogInformation("Пагинация вернула {Count} задач(и) из {TotalCount} на странице {Page}", 
+                items.Count, totalCount, filter.Page);
+            
+            return result;
+        }
+
         public async Task<TodoItem> CreateWithTagsAsync(CreateTodoItemDto dto)
         {
             try

@@ -22,13 +22,22 @@ namespace TodoListApi.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<List<TodoItemDto>>> GetAll([FromQuery] TodoItemFilter filter)
+        public async Task<ActionResult<PagedResult<TodoItemDto>>> GetAll([FromQuery] TodoItemFilter filter)
         {
             _logger.LogDebug("GET /api/todo with filter: {@Filter}", filter);
 
-            var items = await _service.GetFilteredAsync(filter);
-            var dto = _mapper.Map<List<TodoItemDto>>(items);
-            return Ok(dto);
+            var pagedResult = await _service.GetFilteredPagedAsync(filter);
+            var dto = _mapper.Map<List<TodoItemDto>>(pagedResult.Items);
+            
+            var result = new PagedResult<TodoItemDto>
+            {
+                Items = dto,
+                TotalCount = pagedResult.TotalCount,
+                Page = pagedResult.Page,
+                PageSize = pagedResult.PageSize
+            };
+            
+            return Ok(result);
         }
 
         [HttpPost]
